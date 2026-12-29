@@ -1,0 +1,73 @@
+name: Build and deploy calculator
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: calculator-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ vars.GITHUB_ENVIRONMENT }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate required variables
+        shell: bash
+        run: |
+          test -n "${{ vars.AWS_REGION }}" || { echo "Missing AWS_REGION repository/environment variable"; exit 1; }
+          test -n "${{ vars.AWS_ROLE_ARN }}" || { echo "Missing AWS_ROLE_ARN repository/environment variable"; exit 1; }
+          test -n "${{ vars.EKS_CLUSTER_NAME }}" || { echo "Missing EKS_CLUSTER_NAME repository/environment variable"; exit 1; }
+          test -n "${{ vars.ECR_REPOSITORY }}" || { echo "Missing ECR_REPOSITORY repository/environment variable"; exit 1; }
+          test -n "${{ vars.HELM_RELEASE }}" || { echo "Missing HELM_RELEASE repository/environment variable"; exit 1; }
+          test -n "${{ vars.HELM_NAMESPACE }}" || { echo "Missing HELM_NAMESPACE repository/environment variable"; exit 1; }
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
+            ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:latest
+
+      - name: Configure kubectl
+        run: aws eks update-kubeconfig --region "${{ vars.AWS_REGION }}" --name "${{ vars.EKS_CLUSTER_NAME }}"
+
+      - name: Deploy Helm chart
+        run: |
+          helm upgrade --install "${{ vars.HELM_RELEASE }}" "${{ vars.HELM_CHART_PATH || 'helm/calculator' }}" \
+            --namespace "${{ vars.HELM_NAMESPACE }}" \
+            --create-namespace \
+            --atomic \
+            --timeout 10m \
+            --set "image.repository=${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}" \
+            --set "image.tag=${{ github.sha }}" \
+            --wait
+
+      - name: Verify deployment
+        run: |
+          deployment=$(kubectl -n "${{ vars.HELM_NAMESPACE }}" get deployment \
+            -l "app.kubernetes.io/instance=${{ vars.HELM_RELEASE }}" \
+            -o jsonpath='{.items[0].metadata.name}')
+          test -n "$deployment" || { echo "No calculator deployment found"; exit 1; }
+          kubectl -n "${{ vars.HELM_NAMESPACE }}" rollout status "deployment/$deployment" --timeout=10m

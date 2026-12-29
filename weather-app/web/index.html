@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#07142b" />
+    <title>Skyline Weather</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <a class="brand" href="/">
+          <span class="brand__mark">S</span>
+          <span>Skyline</span>
+        </a>
+        <p class="topbar__status"><span></span> Live weather</p>
+      </header>
+
+      <section class="hero">
+        <p class="eyebrow">Your local forecast</p>
+        <h1>Weather, beautifully simple.</h1>
+        <p class="hero__copy">Search any city and get a clear, live view of today and the next few days.</p>
+
+        <form id="search-form" class="search">
+          <input id="city" name="city" autocomplete="off" placeholder="Search city, e.g. London" aria-label="City" />
+          <button type="submit">Explore <span aria-hidden="true">→</span></button>
+        </form>
+        <p id="message" class="message" aria-live="polite"></p>
+      </section>
+
+      <section id="weather" class="weather" hidden>
+        <article class="current-card">
+          <div class="current-card__top">
+            <div>
+              <p id="location" class="location"></p>
+              <p id="condition" class="condition"></p>
+            </div>
+            <div id="weather-icon" class="weather-icon" aria-hidden="true">☀</div>
+          </div>
+          <div class="temperature-row">
+            <strong id="temperature"></strong>
+            <div>
+              <p id="feels"></p>
+              <p id="updated">Updated just now</p>
+            </div>
+          </div>
+          <div class="metrics">
+            <div><span>Humidity</span><strong id="humidity"></strong></div>
+            <div><span>Wind</span><strong id="wind"></strong></div>
+            <div><span>Rain</span><strong id="rain"></strong></div>
+          </div>
+        </article>
+
+        <article class="forecast-card">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Next up</p>
+              <h2>5-day outlook</h2>
+            </div>
+            <span id="forecast-range"></span>
+          </div>
+          <div id="forecast" class="forecast"></div>
+        </article>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
